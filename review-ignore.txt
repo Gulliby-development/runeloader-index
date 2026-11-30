@@ -162,3 +162,29 @@ TomasBouda/ForeverTV no_addon                # the browser extension zip
 Emzime/OneForAll repack                      # a repack of thoreex/OneForAll, left out anyway
 adbergen/honor-log not_forever               # the guessed zip is the retail build, left out
 vBaustad/Headstart zip_error                 # the release zip cannot be read
+
+# Triage of the reviews 2026-11-23 to 2026-11-29.
+afoozle/WASDBars missing_dependency                      # LibEditModeOverride, an embedded library with no Forever release
+Pimptasty/LibGraph-2.0 missing_dependency                # Ace3 and VersionCheck-1.0, embedded libraries
+JoeSwindell/AuctionSuite missing_dependency              # AHledger, not on GitHub
+Rational-addons-forever/ForeverBags missing_dependency   # Syndicator and Baganator have no Forever build
+Rational-addons-forever/ForeverTrinketMenu-Extended-settings missing_dependency   # an add-on of ForeverTrinketMenu
+markgravity/ImprovedForever missing_dependency           # Immersion asks for Spoken, not on GitHub
+byWulf/wow-arkinventory-rules-restedxp missing_dependency   # ArkInventoryRules
+evil-morfar/RCLootCouncil_GroupGear missing_dependency   # RCLootCouncil has no Forever build
+IvanKhramov/guidemmo-forever-mage-aoe-locale-fix missing_dependency   # a fix for GuidemmosMageAOEGuide
+Rambomst/titan-arranger missing_dependency               # Titan
+DrKlampz/Postage missing_files                           # PersonalSounds.lua is the player's own optional file
+DrKlampz/Profiteer missing_files
+rubertsmann/wowaddoncollection missing_files             # TalentShare lacks a library XML; the game skips it
+tf4482/NoiseOnEvent missing_files
+GearDuckDev/FlockSync no_addon                           # the server deploy zip beside the addon
+Braden1996/wow-forever-luau-types no_addon               # type definitions for developers
+tvlfrosty/Reputation_Guide not_forever                   # retail builds, left out
+lagnelius-debug/Pathwise shared_folder                   # two repos of Pathwise
+pathwise-nn/Pathwise shared_folder
+joesfk/Forever-releases shared_folder                    # its modules ship ForeverBags' folder
+LieuCreate/forever-addons shared_folder                  # a bundle with Wayfinder and BarPlan
+DecardCainSuite/FreeUnitFrames shared_folder             # two unit frame addons on one folder name
+cameron3d/ForeverGuild shared_folder                     # two addons named ForeverGuild
+SeanShaffer88/Rummage shared_folder                      # two addons named Rummage

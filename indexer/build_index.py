@@ -474,11 +474,53 @@ def module_releases(gh, repo):
         data.extend(got)
         if len(got) < 100:
             break
+    data = [r for r in data if isinstance(r, dict) and not r.get("draft")]
+    data.extend(newer_tag_releases(gh, repo, data))
     return [{"tagName": r.get("tag_name", ""), "publishedAt": r.get("published_at"), "isPrerelease": bool(r.get("prerelease")),
              "description": r.get("body") or "",
              "releaseAssets": {"nodes": [{"name": a.get("name"), "size": a.get("size"), "downloadCount": a.get("download_count"),
                                           "downloadUrl": a.get("browser_download_url")} for a in r.get("assets") or []]}}
-            for r in data if isinstance(r, dict) and not r.get("draft")]
+            for r in data]
+
+
+def newer_tags(listed, tags, repo_name):
+    """The tags that are the newest of their group and newer than every listed release of it.
+
+    GitHub's release list of a repo with a thousand releases lags behind by an hour and more and comes in
+    no date order, while refs/tags is current (same rule as the app's Modules.addRefTags)."""
+    best = {}
+    for t in listed:
+        g = forever.release_group(t, repo_name).lower()
+        if g not in best or forever.tag_version(t) > forever.tag_version(best[g]):
+            best[g] = t
+    top = {}
+    for t in tags:
+        g = forever.release_group(t, repo_name).lower()
+        if g not in top or forever.tag_version(t) > forever.tag_version(top[g]):
+            top[g] = t
+    seen = set(listed)
+    return sorted(t for g, t in top.items() if t not in seen and forever.tag_version(t)
+                  and (g not in best or forever.tag_version(t) > forever.tag_version(best[g])))
+
+
+def newer_tag_releases(gh, repo, data):
+    """Releases of the tags newer_tags finds, read one by one; [] when GitHub does not answer."""
+    try:
+        refs = gh.json("/repos/%s/git/matching-refs/tags" % repo)
+    except (urllib.error.HTTPError, urllib.error.URLError, ValueError, RuntimeError):
+        return []
+    if not isinstance(refs, list):
+        return []
+    tags = [r["ref"][len("refs/tags/"):] for r in refs if isinstance(r, dict) and str(r.get("ref", "")).startswith("refs/tags/")]
+    out = []
+    for t in newer_tags([r.get("tag_name", "") for r in data], tags, repo.split("/")[-1]):
+        try:
+            r = gh.json("/repos/%s/releases/tags/%s" % (repo, urllib.parse.quote(t, safe="")))
+        except (urllib.error.HTTPError, urllib.error.URLError, ValueError, RuntimeError):
+            continue
+        if isinstance(r, dict) and not r.get("draft"):
+            out.append(r)
+    return out
 
 
 def readme_meta(gh, node, entry):

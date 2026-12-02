@@ -180,6 +180,30 @@ class Check(unittest.TestCase):
         self.assertEqual(b.check(FakeGitHub({}), c, node, {}), [])
 
 
+class ModuleReleases(unittest.TestCase):
+    """GitHub's release list of a big module repo lags behind; refs/tags fills in the newest releases."""
+
+    def test_newer_tags_only_newest_of_a_group_past_the_list(self):
+        got = b.newer_tags(["Core-v1.61.0", "Writ-v1.8.0", "Chores-v1.15.8"],
+                           ["Core-v1.61.0", "Writ-v1.8.0", "Writ-v1.9.0", "Writ-v1.7.0", "Chores-v1.16.0", "Chores-v1.15.9",
+                            "Treasury-v1.7.0", "bundle"], "gulli-toolkit")
+        self.assertEqual(got, ["Chores-v1.16.0", "Treasury-v1.7.0", "Writ-v1.9.0"])
+
+    def test_module_releases_reads_the_missing_release_by_tag(self):
+        class GH:
+            def json(self, path, **kw):
+                if "/releases?" in path:
+                    return [{"tag_name": "Core-v1", "assets": []}, {"tag_name": "Writ-v1.8.0", "assets": []}]
+                if path.endswith("/git/matching-refs/tags"):
+                    return [{"ref": "refs/tags/Core-v1"}, {"ref": "refs/tags/Writ-v1.8.0"}, {"ref": "refs/tags/Writ-v1.9.0"}]
+                if path.endswith("/releases/tags/Writ-v1.9.0"):
+                    return {"tag_name": "Writ-v1.9.0", "assets": [{"name": "w.zip", "browser_download_url": "u"}]}
+                raise AssertionError(path)
+        got = b.module_releases(GH(), "o/gulli-toolkit")
+        self.assertEqual([r["tagName"] for r in got], ["Core-v1", "Writ-v1.8.0", "Writ-v1.9.0"])
+        self.assertEqual(got[2]["releaseAssets"]["nodes"][0]["name"], "w.zip")
+
+
 class Discover(unittest.TestCase):
     def test_keeps_earlier_candidates_when_search_fails(self):
         class NoSearch:

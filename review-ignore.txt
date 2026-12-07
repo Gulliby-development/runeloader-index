@@ -188,3 +188,27 @@ LieuCreate/forever-addons shared_folder                  # a bundle with Wayfind
 DecardCainSuite/FreeUnitFrames shared_folder             # two unit frame addons on one folder name
 cameron3d/ForeverGuild shared_folder                     # two addons named ForeverGuild
 SeanShaffer88/Rummage shared_folder                      # two addons named Rummage
+
+# Triage of the reviews 2026-11-30 to 2026-12-06.
+neutze/wow-neutze-pantry shared_folder                   # a suite that ships the folders of the other neutze addons
+neutze/wow-neutze-mobinfo missing_dependency             # MobInfo2 has no Forever build on GitHub
+ggrnpro/musterbell missing_dependency                    # ForeverLFG, not on GitHub
+Emzime/FieldGuide repack                                 # a repack of RobinLanderloos/FieldGuide, left out anyway
+Emzime/OneForAll-API repack                              # a repack of thoreex/OneForAll, left out anyway
+Venpris/CraftPath repack                                 # a repack of GYPM4H/CraftPath, left out anyway
+badcat19/Questweaver shared_folder                       # two repos of Questweaver
+sorrow8/forever-windows shared_folder                    # two addons named ForeverWindows
+forever-guides-com/forever-guides shared_folder          # two guide addons on one folder name
+bhuddleston42/ForeverGuide shared_folder                 # two addons named ForeverGuide
+ericeslinger/TitanAddonMenu missing_dependency           # Titan
+Jods-GH/CustomNames_MRT missing_dependency               # an add-on of Method Raid Tools
+Thrakal/wow-topp-addons missing_dependency               # ToppCoreDB is the author's own data addon
+JoshuaRamirez/guildkeeper-kicker missing_dependency      # GuildKeeper, the author's core, read by its own name
+JoshuaRamirez/guildkeeper-welcomer missing_dependency
+JoshuaRamirez/guildkeeper missing_files                  # two seed files the author left out; the addon loads without them
+bhuddleston42/DaylightGuideNavigation missing_dependency  # DaylightUI_ShortestPathForever, not on GitHub
+bhuddleston42/HappyCamperBroker missing_dependency       # an add-on of HappyCamper
+bhuddleston42/RXPDialogueBadges missing_dependency       # DialogueUI has no Forever build
+bhuddleston42/StewardBadges missing_dependency           # ItemTree, not on GitHub
+drixthegamer/ForeverMarket no_addon                      # a desktop program's source zip; the entry left the index
+skyweezydeezy/ForeverAddons no_addon                     # an updater zip, not an addon

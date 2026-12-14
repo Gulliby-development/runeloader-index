@@ -212,3 +212,29 @@ bhuddleston42/RXPDialogueBadges missing_dependency       # DialogueUI has no For
 bhuddleston42/StewardBadges missing_dependency           # ItemTree, not on GitHub
 drixthegamer/ForeverMarket no_addon                      # a desktop program's source zip; the entry left the index
 skyweezydeezy/ForeverAddons no_addon                     # an updater zip, not an addon
+
+# Triage of the reviews 2026-12-07 to 2026-12-13.
+rhutch1010/FlightTimer shared_folder                     # two addons named FlightTimer
+Shxmus0000/forever-addons shared_folder                  # its modules share names with ThreatMeter, ForeverProfit, ForeverQuiver
+konderziller/ForeverProfit shared_folder                 # two addons named ForeverProfit
+liusheldon238/ashsail-wow-addons shared_folder           # a bundle that ships ForeverProfit
+nachtgold/BuffCheck shared_folder                        # hohnik-addons ships a BuffCheck of its own
+harrytroast/wow-forever-addon-kit shared_folder          # a kit that ships LayerSwap, DialogKey, WhatsTraining, OneForAll
+Pietjan/wow-forever-addons repack                        # a repack of ICC-Addons/HealerMana, left out anyway
+andrewdens/densfix-spyguildkos missing_dependency        # a fix for SpyGuildKOS, not on GitHub
+bhuddleston42/ZygorForgeSkin missing_dependency          # Zygor's guide viewer, not on GitHub
+byWulf/wow-tsm-restedxp missing_dependency               # TradeSkillMaster, not on GitHub
+byWulf/wow-arkinventory-auto-refresh missing_dependency  # ArkInventory has no Forever build on GitHub
+HappyWinMore/SyndicatorGearViewer missing_dependency     # Syndicator, not on GitHub
+Rambomst/titan-call-the-shots missing_dependency         # Titan
+Noobygames/level-time missing_dependency                 # LevelTimer_Core is missing from the author's own zip
+ParogDev/WhatsAHanzi missing_files                       # two data files the author left out
+Divine517/TOXIQLOOT missing_files                        # data of raids WoW Forever has not opened; the game skips them
+rgd87/NugKeyFeedback no_forever_toc                      # a retail TOC; loads with out of date addons on
+aktalaybilisim/PortalForever no_forever_toc
+RickyBry/OneWoW_Suite not_forever                        # retail builds, left out
+VaughanT31/recommendedstats not_forever
+zednx/spicy-side-quests no_addon                         # a desktop companion zip beside the addon
+Polestar-Guides/polestar no_addon                        # the guide database zip, not an addon
+hubeiqiao/foreverlink no_addon                           # a plugin zip of a desktop program
+TillmanBuildsTech/PortalStone no_addon

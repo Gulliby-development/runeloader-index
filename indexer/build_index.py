@@ -95,7 +95,9 @@ class GitHub:
         url = path_or_url if path_or_url.startswith("http") else API + path_or_url
         return json.loads(self._request(url, **kw))
 
-    def graphql(self, query):
+    def graphql(self, query, errors=None):
+        """data of a GraphQL query. errors, when given, gets every error other than a missing or
+        blocked repo: GitHub then answers part of the query with null (Resource limits)."""
         body = json.dumps({"query": query}).encode()
         headers = {"User-Agent": UA, "Authorization": "Bearer " + self.token, "Content-Type": "application/json"}
         for attempt in range(4):
@@ -118,6 +120,8 @@ class GitHub:
         for err in res.get("errors") or []:
             if err.get("type") not in ("NOT_FOUND", "FORBIDDEN"):
                 log("graphql: %s" % err.get("message"))
+                if errors is not None:
+                    errors.append(err)
         return res.get("data")
 
     def search(self, kind, q, max_pages=10):
@@ -249,26 +253,57 @@ def fetch_repos(gh, candidates, batch=30, failed=None):
     One query costs a few rate-limit points, so a few thousand repos fit in the
     1000 points per hour the Actions token gets. Repos of a batch that failed go
     into `failed`: they were not answered, which is not the same as gone.
+
+    GitHub may answer a heavy query in part (Resource limits for this query exceeded):
+    the repos an error names come back null or with null fields, which would read as
+    "no release". Such repos are asked again in smaller queries, down to one repo, and
+    a repo still not answered whole goes into `failed`.
     """
     out = {}
     for i in range(0, len(candidates), batch):
-        chunk = candidates[i:i + batch]
-        parts = []
-        for j, c in enumerate(chunk):
-            owner, name = c.repo.split("/", 1)
-            parts.append("r%d: repository(owner: %s, name: %s) {%s}" % (j, json.dumps(owner), json.dumps(name), REPO_FIELDS))
-        try:
-            data = gh.graphql("query {" + " ".join(parts) + "}")
-        except Exception as ex:
-            log("graphql batch failed: %s" % ex)
-            if failed is not None:
-                failed.update(c.repo.lower() for c in chunk)
-            continue
-        for j, c in enumerate(chunk):
-            node = (data or {}).get("r%d" % j)
-            if node:
-                out[c.repo.lower()] = node
+        _fetch_chunk(gh, candidates[i:i + batch], out, failed)
     return out
+
+
+def _fetch_chunk(gh, chunk, out, failed):
+    parts = []
+    for j, c in enumerate(chunk):
+        owner, name = c.repo.split("/", 1)
+        parts.append("r%d: repository(owner: %s, name: %s) {%s}" % (j, json.dumps(owner), json.dumps(name), REPO_FIELDS))
+    errors = []
+    try:
+        data = gh.graphql("query {" + " ".join(parts) + "}", errors)
+    except Exception as ex:
+        log("graphql batch failed: %s" % ex)
+        if failed is not None:
+            failed.update(c.repo.lower() for c in chunk)
+        return
+    partial = set()
+    for err in errors:
+        path = err.get("path") or []
+        alias = path[0] if path and isinstance(path[0], str) else None
+        if alias is None:   # the whole query: no repo of it is sure
+            partial = {"r%d" % j for j in range(len(chunk))}
+            break
+        partial.add(alias)
+    again = []
+    for j, c in enumerate(chunk):
+        if "r%d" % j in partial:
+            again.append(c)
+            continue
+        node = (data or {}).get("r%d" % j)
+        if node:
+            out[c.repo.lower()] = node
+    if not again:
+        return
+    if len(chunk) == 1:
+        log("graphql: %s not answered whole, kept from the last run" % chunk[0].repo)
+        if failed is not None:
+            failed.add(chunk[0].repo.lower())
+        return
+    half = max(1, len(again) // 2)
+    for k in range(0, len(again), half):
+        _fetch_chunk(gh, again[k:k + half], out, failed)
 
 
 def forever_build(gh, rel, c, node, cache):

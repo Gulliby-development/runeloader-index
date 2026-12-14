@@ -229,6 +229,63 @@ class Select(unittest.TestCase):
         self.assertEqual(got, ["o/Lost", "o/Old", "n/New1"])
 
 
+class Fetch(unittest.TestCase):
+    """GitHub answers a heavy query in part: the repos an error names are asked again."""
+
+    class Partial:
+        def __init__(self, bad):
+            self.bad, self.queries = bad, []
+
+        def graphql(self, q, errors=None):
+            import re
+            self.queries.append(q)
+            names = re.findall(r'(r\d+): repository\(owner: "[^"]*", name: "([^"]*)"\)', q)
+            data = {}
+            for alias, name in names:
+                if name in self.bad and (len(names) > 1 or self.bad[name] == "always"):
+                    data[alias] = {"nameWithOwner": "o/" + name, "latestRelease": None}
+                    if errors is not None:
+                        errors.append({"type": "RESOURCE_LIMITS_EXCEEDED", "path": [alias, "latestRelease"],
+                                       "message": "Resource limits for this query exceeded."})
+                else:
+                    data[alias] = {"nameWithOwner": "o/" + name, "latestRelease": {"tagName": "v1"}}
+            return data
+
+    def test_partial_repos_are_asked_again(self):
+        gh = self.Partial({"B": "once"})
+        cands = [b.Candidate("o/" + n) for n in "ABCD"]
+        failed = set()
+        out = b.fetch_repos(gh, cands, failed=failed)
+        self.assertEqual(sorted(out), ["o/a", "o/b", "o/c", "o/d"])
+        self.assertEqual(out["o/b"]["latestRelease"], {"tagName": "v1"})
+        self.assertEqual(failed, set())
+        self.assertGreater(len(gh.queries), 1)
+
+    def test_never_whole_counts_as_not_answered(self):
+        gh = self.Partial({"B": "always"})
+        failed = set()
+        out = b.fetch_repos(gh, [b.Candidate("o/" + n) for n in "ABC"], failed=failed)
+        self.assertNotIn("o/b", out)   # a null latestRelease must not read as "no release"
+        self.assertEqual(failed, {"o/b"})
+        self.assertIn("o/a", out)
+
+    def test_error_without_path_asks_every_repo_again(self):
+        class Whole(self.Partial):
+            first = True
+
+            def graphql(self, q, errors=None):
+                data = Fetch.Partial.graphql(self, q, errors)
+                if self.first and errors is not None:
+                    self.first = False
+                    errors.append({"type": "RESOURCE_LIMITS_EXCEEDED", "message": "limits"})
+                return data
+        gh = Whole({})
+        failed = set()
+        out = b.fetch_repos(gh, [b.Candidate("o/" + n) for n in "AB"], failed=failed)
+        self.assertEqual(sorted(out), ["o/a", "o/b"])
+        self.assertEqual(failed, set())
+
+
 class Run(unittest.TestCase):
     def test_keeps_listed_addons_when_github_does_not_answer(self):
         import os
@@ -245,7 +302,7 @@ class Run(unittest.TestCase):
             def search(self, kind, q, max_pages=10):
                 return iter(())
 
-            def graphql(self, q):
+            def graphql(self, q, errors=None):
                 raise RuntimeError("graphql gave up")
 
         old = [{"repo": "o/A%d" % i, "url": "https://github.com/o/A%d/releases/download/v1/a.zip" % i, "stars": i,

@@ -238,3 +238,14 @@ zednx/spicy-side-quests no_addon                         # a desktop companion z
 Polestar-Guides/polestar no_addon                        # the guide database zip, not an addon
 hubeiqiao/foreverlink no_addon                           # a plugin zip of a desktop program
 TillmanBuildsTech/PortalStone no_addon
+
+# Triage of the reviews 2026-12-14 to 2026-12-20.
+Karrz1/Karrz-playerbots-wow-forever shared_folder        # blairham/ForeverAddons repacks ForeverGMPanel from Karrz's tree
+Blaeste/RateMe shared_folder                             # two addons named RateMe
+gimzdev/grimoire shared_folder                           # Bobricoleur/grimoire-forever is a personal copy of GrimoireForever
+Rational-addons-forever/ForeverBags shared_folder        # two addons named ForeverBags
+ca33u/bulwark shared_folder                              # two addons named Bulwark
+ThePeregris/ArgentisCore-forever shared_folder           # the author's two repos of ArgentisCore
+miyankooo/SimpleAuctionValue missing_files               # TSM's AppData.lua, written by the TSM desktop app
+enqim/Aeternum missing_files                             # a guild import file the members fill in themselves
+wowforeverhorde/wow-forever-horde no_addon               # no .toc in the zip; the entry is not in the index

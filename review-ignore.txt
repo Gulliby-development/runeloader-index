@@ -249,3 +249,4 @@ ThePeregris/ArgentisCore-forever shared_folder           # the author's two repo
 miyankooo/SimpleAuctionValue missing_files               # TSM's AppData.lua, written by the TSM desktop app
 enqim/Aeternum missing_files                             # a guild import file the members fill in themselves
 wowforeverhorde/wow-forever-horde no_addon               # no .toc in the zip; the entry is not in the index
+ah682/restedxp-jailbroken-decrypted shared_folder          # owner, 2026-12-21: stays listed; authors answer for what they publish

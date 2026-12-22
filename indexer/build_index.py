@@ -774,8 +774,8 @@ def main(argv=None):
                    help="limit for new candidates; addons already listed are always checked")
     p.add_argument("--search-minutes", type=int, default=int(os.environ.get("SEARCH_MINUTES", "45")),
                    help="time for searches; candidates from earlier runs are checked either way")
-    p.add_argument("--minutes", type=int, default=int(os.environ.get("RUN_MINUTES", "95")),
-                   help="time for searches and checks together; a listed addon not reached keeps its last entry. "
+    p.add_argument("--minutes", type=int, default=int(os.environ.get("RUN_MINUTES", "0")),
+                   help="time for searches and checks together, 50 more than --search-minutes by default; a listed addon not reached keeps its last entry. "
                         "Leave room for the zips and the publishing before the job's timeout")
     p.add_argument("--min-ratio", type=float, default=0.7, help="refuse to publish if the index shrinks below this share")
     p.add_argument("--tags-only", action="store_true",
@@ -822,7 +822,7 @@ def main(argv=None):
         log("GITHUB_TOKEN is not set; code search and GraphQL need it")
         return 1
     gh = GitHub(token)
-    deadline = gh.deadline = time.time() + args.minutes * 60
+    deadline = gh.deadline = time.time() + (args.minutes or args.search_minutes + 50) * 60
     seeds = [l.split("#")[0].strip() for l in open(args.seeds, encoding="utf-8")] if os.path.exists(args.seeds) else []
     seeds = [s for s in seeds if "/" in s]
     gamepad = load_gamepad(args.gamepad)

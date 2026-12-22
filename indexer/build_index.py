@@ -17,6 +17,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from . import details, forever, icons, review
@@ -24,6 +25,7 @@ from . import details, forever, icons, review
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
 UA = "runeloader-index"
+WORKERS = 6   # repos and zips read at the same time
 
 # Code search: the most precise signals first. Each query is also split by file
 # size, because one search returns at most 1000 results.
@@ -39,9 +41,15 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
+class OutOfTime(Exception):
+    """The run's time is up. Not an HTTPError or RuntimeError on purpose: nothing may read it as "no answer,
+    go on without", so the repo keeps its last entries."""
+
+
 class GitHub:
     def __init__(self, token):
         self.token = token
+        self.deadline = None   # when the run must stop reading, see --minutes
         self.calls = 0
         self.search_deadline = None
         self.last_total = 0
@@ -61,6 +69,9 @@ class GitHub:
             except urllib.error.HTTPError as e:
                 if e.code in (403, 429) and self._wait_for_limit(e, url):
                     continue
+                if e.code == 429 and "/search/" not in url and attempt < 3:   # raw files: no Retry-After
+                    self._pause(15 * 2 ** attempt)
+                    continue
                 if e.code >= 500 and attempt < 3:
                     time.sleep(2 ** attempt)
                     continue
@@ -71,6 +82,11 @@ class GitHub:
                     continue
                 raise
         raise RuntimeError("gave up on " + url)
+
+    def _pause(self, seconds):
+        if self.deadline and time.time() + seconds > self.deadline:
+            raise OutOfTime("a wait of %ds goes past the run's time" % seconds)
+        time.sleep(seconds)
 
     def _wait_for_limit(self, e, url=""):
         reset = e.headers.get("X-RateLimit-Reset")
@@ -88,7 +104,10 @@ class GitHub:
             log("rate limit resets in %ds, stopping this source" % wait)
             return False
         log("rate limited, waiting %ds" % wait)
-        time.sleep(wait)
+        if "/search/" in url:   # searches have their own deadline
+            time.sleep(wait)
+        else:
+            self._pause(wait)
         return True
 
     def json(self, path_or_url, **kw):
@@ -558,13 +577,23 @@ def newer_tag_releases(gh, repo, data):
     return out
 
 
+def read_raw(gh, url):
+    """A file of a repo, or None when the repo has no such file. A throttled or failed read raises, so the
+    addon keeps its last entry instead of losing its title or description."""
+    try:
+        return gh._request(url, accept="text/plain")
+    except urllib.error.HTTPError as e:
+        if e.code == 429 or e.code >= 500:
+            raise
+        return None
+
+
 def readme_meta(gh, node, entry):
     branch = (node.get("defaultBranchRef") or {}).get("name", "main")
     base = "%s/%s/%s/" % (RAW, node["nameWithOwner"], branch)
     for name in ("README.md", "readme.md", "Readme.md", "README.MD", "README"):
-        try:
-            text = gh._request(base + name, accept="text/plain")
-        except (urllib.error.HTTPError, urllib.error.URLError):
+        text = read_raw(gh, base + name)
+        if text is None:
             continue
         desc, shots = details.readme(text, base)
         if desc:
@@ -595,9 +624,8 @@ def toc_meta(gh, node, c, entry, folder=None):
     path = sorted(paths, key=lambda p: (p.count("/"), len(p)))[0]
     branch = (node.get("defaultBranchRef") or {}).get("name", "main")
     url = "%s/%s/%s/%s" % (RAW, node["nameWithOwner"], branch, urllib.parse.quote(path))
-    try:
-        text = gh._request(url, accept="text/plain")
-    except (urllib.error.HTTPError, urllib.error.URLError):
+    text = read_raw(gh, url)
+    if text is None:
         return {}
     f = forever.parse_toc(text)
     if f.get("title"):
@@ -701,6 +729,41 @@ def link_requires(addons):
             e.pop("requires", None)
 
 
+def check_all(gh, ordered, nodes, failed, listed_all, cache, gamepad, ended, deadline):
+    """Check every candidate, WORKERS at a time. Returns (addons, errors, kept, late).
+
+    A listed addon that was not answered, failed, or had no time left keeps its last entries. late are the
+    candidates the time ran out for; the next run checks them first."""
+    def one(c):
+        key = c.repo.lower()
+        last = listed_all.get(key, [])
+        node = nodes.get(key)
+        if not node:
+            return (last if key in failed else []), "kept" if key in failed else ""
+        if time.time() > deadline:
+            return last, "late"
+        try:
+            return check(gh, c, node, cache, gamepad, ended), ""
+        except OutOfTime:
+            return last, "late"
+        except Exception as ex:   # one bad repo must not stop the run
+            log("error %s: %s" % (c.repo, ex))
+            return last, "error"
+
+    addons, errors, kept, late, seen = [], 0, 0, [], set()
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for c, (got, why) in zip(ordered, pool.map(one, ordered)):   # in the order of `ordered`
+            errors += why == "error"
+            kept += len(got) if why else 0
+            if why == "late":
+                late.append(c.repo.lower())
+            for e in got:
+                if entry_key(e) not in seen:   # renamed repos can show up twice
+                    seen.add(entry_key(e))
+                    addons.append(e)
+    return addons, errors, kept, late
+
+
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--out", default="site")
@@ -711,6 +774,9 @@ def main(argv=None):
                    help="limit for new candidates; addons already listed are always checked")
     p.add_argument("--search-minutes", type=int, default=int(os.environ.get("SEARCH_MINUTES", "45")),
                    help="time for searches; candidates from earlier runs are checked either way")
+    p.add_argument("--minutes", type=int, default=int(os.environ.get("RUN_MINUTES", "95")),
+                   help="time for searches and checks together; a listed addon not reached keeps its last entry. "
+                        "Leave room for the zips and the publishing before the job's timeout")
     p.add_argument("--min-ratio", type=float, default=0.7, help="refuse to publish if the index shrinks below this share")
     p.add_argument("--tags-only", action="store_true",
                    help="only update the tags of the addons in the existing index.json, without GitHub calls")
@@ -756,6 +822,7 @@ def main(argv=None):
         log("GITHUB_TOKEN is not set; code search and GraphQL need it")
         return 1
     gh = GitHub(token)
+    deadline = gh.deadline = time.time() + args.minutes * 60
     seeds = [l.split("#")[0].strip() for l in open(args.seeds, encoding="utf-8")] if os.path.exists(args.seeds) else []
     seeds = [s for s in seeds if "/" in s]
     gamepad = load_gamepad(args.gamepad)
@@ -772,38 +839,21 @@ def main(argv=None):
         if a.get("repo"):
             listed_all.setdefault(a["repo"].lower(), []).append(a)
     ordered = select(found, listed, args.max_checks)
+    late = set(state.get("late") or [])
+    ordered.sort(key=lambda c: c.repo.lower() not in late)   # stable: the ones the last run had no time for first
     failed = set()
     nodes = fetch_repos(gh, ordered, failed=failed)
     log("repos fetched: %d of %d, api calls %d" % (len(nodes), len(ordered), gh.calls))
     cache = state.setdefault("release_json", {})
-    addons, errors, kept, seen = [], 0, 0, set()
-    for c in ordered:
-        key = c.repo.lower()
-        node = nodes.get(key)
-        got = []
-        if node:
-            try:
-                got = check(gh, c, node, cache, gamepad, ended)
-            except Exception as ex:  # one bad repo must not stop the run
-                errors += 1
-                log("error %s: %s" % (c.repo, ex))
-                got = listed_all.get(key, [])
-                kept += len(got)
-        elif key in failed and key in listed_all:
-            got = listed_all[key]   # not answered this time: keep yesterday's entries
-            kept += len(got)
-        for e in got:
-            if entry_key(e) not in seen:   # renamed repos can show up twice
-                seen.add(entry_key(e))
-                addons.append(e)
+    addons, errors, kept, late = check_all(gh, ordered, nodes, failed, listed_all, cache, gamepad, ended, deadline)
+    state["late"] = late
+    log("repos checked: %d, %d had no time left and come first in the next run" % (len(ordered) - len(late), len(late)))
 
     zips = state.setdefault("zips", {})
-    zip_errors = []
-    for i, e in enumerate(addons):
-        if not zip_meta(e, zips, args.out):
-            zip_errors.append(review.entry_key(e))
-        if i % 100 == 0:
-            log("zips read: %d/%d" % (i, len(addons)))
+    with ThreadPoolExecutor(WORKERS) as pool:
+        read = list(pool.map(lambda e: zip_meta(e, zips, args.out), addons))
+    zip_errors = [review.entry_key(e) for e, ok in zip(addons, read) if not ok]
+    log("zips read: %d, %d failed" % (len(addons), len(zip_errors)))
     no_addon = [e for e in addons if e.get("_tocs") == 0]
     for e in no_addon:
         log("left out %s: its zip %s has no addon (.toc) to install" % (entry_key(e), e["file"]))

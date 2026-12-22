@@ -325,6 +325,124 @@ class Run(unittest.TestCase):
             with open(os.path.join(d, "index.json")) as f:
                 self.assertEqual(json.load(f)["count"], 30)
 
+    def test_run_without_time_publishes_and_goes_on_next_time(self):
+        import os
+        import re
+        import tempfile
+        from unittest import mock
+        checked = []
+
+        class Up:
+            last_total = calls = 0
+
+            def __init__(self, token):
+                pass
+
+            def search(self, kind, q, max_pages=10):
+                return iter(())
+
+            def graphql(self, q, errors=None):
+                return {a: {"nameWithOwner": "o/" + n} for a, n in
+                        re.findall(r'(r\d+): repository\(owner: "o", name: "([^"]*)"\)', q)}
+
+        def check(gh, c, *a):
+            checked.append(c.repo)
+            return [{"repo": c.repo, "url": "u/%s/a.zip" % c.repo, "stars": 0, "found_by": ["toc"]}]
+        old = [{"repo": "o/A%d" % i, "url": "u/o/A%d/a.zip" % i, "stars": 0, "found_by": ["toc"]} for i in range(30)]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(b, "GitHub", Up), mock.patch.object(b, "check", check), \
+                mock.patch.object(b, "zip_meta", lambda e, cache, out: True), mock.patch.dict(os.environ, GITHUB_TOKEN="t"), \
+                mock.patch.object(b, "WORKERS", 1):
+            def run(minutes):
+                rc = b.main(["--out", d, "--seeds", os.path.join(d, "none.txt"), "--search-minutes", "0", "--minutes", minutes])
+                with open(os.path.join(d, "index.json")) as f, open(os.path.join(d, "state.json")) as g:
+                    return rc, json.load(f)["count"], json.load(g)
+            with open(os.path.join(d, "index.json"), "w") as f:
+                json.dump({"addons": old}, f)
+            rc, count, state = run("-1")
+            self.assertEqual((rc, count, checked), (0, 30, []))
+            self.assertIn("o/a29", state["late"])
+            state["late"] = ["o/a7"]
+            with open(os.path.join(d, "state.json"), "w") as f:
+                json.dump(state, f)
+            rc, count, state = run("5")
+            self.assertEqual((rc, count, state["late"], checked[0]), (0, 30, [], "o/A7"))
+
+
+class CheckAll(unittest.TestCase):
+    """Repos are checked side by side and inside the run's time, and no listed addon is lost on the way."""
+
+    def run_all(self, fn, n=20, deadline=None, failed=()):
+        import time
+        cands = [b.Candidate("o/A%d" % i) for i in range(n)]
+        nodes = {c.repo.lower(): {"name": "A"} for c in cands if c.repo.lower() not in failed}
+        last = {c.repo.lower(): [{"repo": c.repo, "tag": "old"}] for c in cands if c.repo != "o/A1"}   # A1 is new
+        real, b.check = b.check, fn
+        try:
+            return b.check_all(None, cands, nodes, set(failed), last, {}, {}, {}, deadline or time.time() + 60)
+        finally:
+            b.check = real
+
+    def test_side_by_side_in_order(self):
+        import threading
+        both = threading.Barrier(2, timeout=10)   # breaks unless two checks run at the same time
+
+        def fn(gh, c, *a):
+            both.wait()
+            return [{"repo": c.repo, "tag": "new"}]
+        addons, errors, kept, late = self.run_all(fn)
+        self.assertEqual([e["repo"] for e in addons], ["o/A%d" % i for i in range(20)])
+        self.assertEqual({e["tag"] for e in addons}, {"new"})
+        self.assertEqual((errors, kept, late), (0, 0, []))
+
+    def test_time_is_up_keeps_the_last_entries(self):
+        def fn(gh, c, *a):
+            raise AssertionError("checked after the time was up")
+        addons, errors, kept, late = self.run_all(fn, deadline=1)
+        self.assertEqual((len(addons), errors, kept, len(late)), (19, 0, 19, 20))   # all but the new A1
+
+    def test_error_out_of_time_and_unanswered_keep_the_last_entries(self):
+        def fn(gh, c, *a):
+            if c.repo == "o/A2":
+                raise ValueError("odd repo")
+            if c.repo == "o/A3":
+                raise b.OutOfTime("wait")
+            return [] if c.repo == "o/A5" else [{"repo": c.repo, "tag": "new"}]
+        addons, errors, kept, late = self.run_all(fn, failed=("o/a4",))
+        self.assertEqual([e["repo"] for e in addons if e["tag"] == "old"], ["o/A2", "o/A3", "o/A4"])
+        self.assertNotIn("o/A5", [e["repo"] for e in addons])   # answered without a Forever build: gone
+        self.assertEqual((errors, kept, late), (1, 3, ["o/a3"]))
+
+
+class RawFiles(unittest.TestCase):
+    def error(self, code, headers=None):
+        import urllib.error
+        return urllib.error.HTTPError("u", code, "x", headers or {}, None)
+
+    def test_only_a_missing_file_reads_as_none(self):
+        import urllib.error
+
+        class GH:
+            def _request(self, url, accept=None):
+                raise self.ex
+        gh = GH()
+        gh.ex = self.error(404)
+        self.assertIsNone(b.read_raw(gh, "u"))
+        for ex in (self.error(429), self.error(503), urllib.error.URLError("reset")):
+            gh.ex = ex
+            with self.assertRaises(urllib.error.URLError):
+                b.read_raw(gh, "u")
+
+    def test_a_limit_past_the_deadline_is_not_waited_for(self):
+        import time
+        from unittest import mock
+        gh = b.GitHub("t")
+        gh.deadline = time.time() + 5
+        for headers in ({"Retry-After": "60"}, {}):
+            with mock.patch("urllib.request.urlopen", side_effect=self.error(429, headers)), mock.patch("time.sleep") as sleep:
+                with self.assertRaises(b.OutOfTime):
+                    gh._request("https://raw.githubusercontent.com/o/A/main/README.md")
+                sleep.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

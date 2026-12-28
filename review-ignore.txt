@@ -250,3 +250,18 @@ miyankooo/SimpleAuctionValue missing_files               # TSM's AppData.lua, wr
 enqim/Aeternum missing_files                             # a guild import file the members fill in themselves
 wowforeverhorde/wow-forever-horde no_addon               # no .toc in the zip; the entry is not in the index
 ah682/restedxp-jailbroken-decrypted shared_folder          # owner, 2026-12-21: stays listed; authors answer for what they publish
+
+# Triage of the reviews 2026-12-21 to 2026-12-27.
+dankmaster/ForeverSnapshot shared_folder                 # two addons named ForeverSnapshot
+Honya02/ForeverPrestige shared_folder                    # its zip ships zmarotrix's NorgannonDB
+Gruffii/MacroIconSearchForever shared_folder             # two addons named MacroIconSearch
+NinerBull/tRP3_RDotIO missing_dependency                 # RaiderIO is not in the index
+apintocr/QuestonPartySync missing_dependency             # QuestonForever is not in the index
+M3nace/AzerothHDMap_HD_ptBR missing_dependency           # AzerothHDMap is not in the index
+consecrated-hammer/Dovetail missing_dependency           # Zygor, not on GitHub
+tigertom00/AccountLink missing_files                     # Data.lua: account data that comes from outside the game
+ktkr3d/oUF_MyLayout missing_files                        # the author's release.json build lacks its Ace3 libs
+richardcb/huck no_addon                                  # a companion program; the addon has its own release
+makmpaxep/mykolacompanion no_addon                       # a command line program zip; not in the index
+Nemreaper/Nem-WoW-Forever-Keybinds no_addon              # Myslot import texts, not an addon
+wowforeverhorde/wow-forever-horde-population-imbalance-fix no_addon   # no .toc in the zip; the entry is not in the index

@@ -50,7 +50,7 @@ The app tolerates missing keys. Add a key freely, but never rename or remove one
 
 - Use the Python standard library only, Python 3.10+. A new dependency needs an issue and the owner's decision first.
 - A repo that releases each module on its own tag (`Core-v1`, `Wheel-v2`, ...) gets one entry per release group (`forever.module_groups`): the core (plain `v1.2`, `Core-v…` or `<Repo>-v…`) as an ordinary entry, and each module as an entry with `module` set, the newest published release of that group. Tag prefixes in `forever.NOT_MODULES` (release, build, beta, ...) are not modules. The app follows the same rules in `Modules.java`; a change to them changes both, with a test on each side.
-- The Forever build is picked with the same rules as the app. A change to `indexer/forever.py` needs the same change in the app's `Sources.GitHub` or `Toc`, with a test on both sides.
+- The Forever build is picked with the same rules as the app. A change to `indexer/forever.py` needs the same change in the app's `Sources.GitHub` or `Toc`, with a test on both sides. Of several zips in one release without `release.json`, the one named like the repo wins (`forever.main_name`, `AssetName.mainName` in the app), since the others hold parts of the addon; a new word at the end of zip names goes into `_NAME_TAIL` there and here.
 - The index is a hint for search and update checks. The app always resolves the download from GitHub itself before installing.
 - Treat every README, TOC and release note as untrusted text: parse it, never run it, cap its length.
 - Send the token only to `api.github.com`. Release downloads redirect to signed URLs that must not get an `Authorization` header.

@@ -36,6 +36,25 @@ class Assets(unittest.TestCase):
         a, guessed = forever.pick_from_assets(self.names("A-1.0-classic.zip", "A-1.0-nolib.zip", "A-1.0.zip"))
         self.assertEqual((a["name"], guessed), ("A-1.0.zip", True))
 
+    def test_zip_named_like_the_repo_wins(self):
+        def pick(repo, *names):
+            a, guessed = forever.pick_from_assets(self.names(*names), repo)
+            return a["name"], guessed
+        self.assertEqual(pick("OneWoW_Suite", "OneWoW-AltTracker-R7.2612.2421.zip", "OneWoW-Suite-R7.2612.2421.zip"),
+                         ("OneWoW-Suite-R7.2612.2421.zip", True))
+        self.assertEqual(pick("bajt-fight-assist", "BajtFightAssist_Rogue-0.4.0.zip", "BajtFightAssist-v0.5.1.zip"),
+                         ("BajtFightAssist-v0.5.1.zip", True))
+        self.assertEqual(pick("ForeverLens-WoW", "ForeverLens-Offline-1.0.2.zip", "ForeverLens-Addon-1.0.2.zip"),
+                         ("ForeverLens-Addon-1.0.2.zip", False))
+        self.assertEqual(pick("Kit", "A-1.0.zip", "B-1.0.zip"), ("A-1.0.zip", True))   # no such name: the first
+        self.assertEqual(pick("Kit", "A-1.0-forever.zip", "Kit-1.0.zip"), ("A-1.0-forever.zip", False))
+        self.assertEqual(pick("Kit", "A-1.0.zip", "Kit-1.0-nolib.zip", "Kit-1.0-classic.zip"), ("A-1.0.zip", True))
+
+    def test_main_name(self):
+        for name, want in (("Foo-Suite-Current.zip", "foosuite"), ("Foo_Suite", "foosuite"), ("Foo-1.2.3-beta.zip", "foo"),
+                           ("Foo-1.2b.zip", "foo"), ("Forever", "forever"), ("Foo-Data-1.0.zip", "foodata"), (None, "")):
+            self.assertEqual(forever.main_name(name), want)
+
     def test_skips_desktop_programs(self):
         self.assertEqual(forever.pick_from_assets(self.names("wow-ui-sim-v0.1.39-forever-windows-x86_64.zip",
                                                              "TypeWhisper-1.2.2-win-x64-candidate.zip")), (None, False))

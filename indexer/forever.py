@@ -51,22 +51,43 @@ def is_app_binary(name):
     return bool(_BINARY.search(re.sub(r"(?i)\.zip$", "", name or "")))
 
 
-def pick_from_assets(assets):
+_NAME_TAIL = re.compile(r"[-_. +]+([vr]?\d+[a-z]?|forever|camelot|wow|addons?|current|latest|release|alpha|beta)$")
+
+
+def main_name(name):
+    """"Foo-Suite-v1.2.zip" and the repo name "Foo_Suite" -> "foosuite": the name without its version tail."""
+    n = re.sub(r"\.zip$", "", (name or "").lower())
+    while True:
+        cut = _NAME_TAIL.sub("", n)
+        if cut == n or not cut:
+            return re.sub(r"[-_. +]", "", n)
+        n = cut
+
+
+def _main_or_first(zips, repo_name):
+    """The zip named like the repo is its main addon; the others hold parts of it or extras."""
+    want = main_name(repo_name)
+    return next((a for a in zips if want and main_name(a["name"]) == want), zips[0])
+
+
+def pick_from_assets(assets, repo_name=""):
     """Return (asset, guessed) for a release without release.json, or (None, False).
 
-    A zip named for Forever is a sure pick. Otherwise the first zip that names no
-    other flavor and is not "nolib" is a guess.
+    A zip named for Forever is a sure pick. Otherwise a zip that names no other flavor
+    and is not "nolib" is a guess. Of several, the one named like the repo wins, else the first.
     """
     zips = [a for a in assets or [] if str(a.get("name", "")).lower().endswith(".zip") and not is_app_binary(a["name"])]
+    sure, plain = [], []
     for a in zips:
         n = a["name"].lower()
         if "forever" in n or "camelot" in n:
-            return a, False
-    for a in zips:
-        n = a["name"].lower()
-        other = any(("-" + m) in n or ("_" + m) in n for m in OTHER_FLAVOR_MARKS)
-        if not other and "nolib" not in n:
-            return a, True
+            sure.append(a)
+        elif "nolib" not in n and not any(("-" + m) in n or ("_" + m) in n for m in OTHER_FLAVOR_MARKS):
+            plain.append(a)
+    if sure:
+        return _main_or_first(sure, repo_name), False
+    if plain:
+        return _main_or_first(plain, repo_name), True
     return None, False
 
 

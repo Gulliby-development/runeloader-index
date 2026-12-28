@@ -95,6 +95,14 @@ class Check(unittest.TestCase):
         self.assertEqual([b.entry_key(e) for e in got], ["o/pack", "o/pack#camp", "o/pack#wheel"])
         self.assertEqual(got[1]["name"], "Pack: Camp")
 
+    def test_several_zips_take_the_one_of_the_repo(self):
+        rel = release("R7.2", "Pack-Extra-R7.2.zip", "Pack-R7.2.zip")
+        c = b.Candidate("o/Pack")
+        c.reasons.add("toc")
+        c.toc_paths.append("Pack/Pack_Forever.toc")
+        e, = b.check(FakeGitHub({}), c, self.module_node(rel), {})
+        self.assertEqual((e["file"], e["verified"], e["releases"][0]["file"]), ("Pack-R7.2.zip", False, "Pack-R7.2.zip"))
+
     def test_module_repo_core_reads_its_own_toc(self):
         # every folder's TOC sits at the same depth; the shortest path names a module, not the core
         node = self.module_node(release("XP-v1.0.0", "Kit-XP-1.0.0-forever.zip"),

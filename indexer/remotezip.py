@@ -10,6 +10,7 @@ import zlib
 
 UA = "runeloader-index"
 _TAIL = 65536 + 22   # end-of-central-directory record plus the longest zip comment
+MAX_DIRECTORY = 64 * 1024 * 1024   # a voice pack lists hundreds of thousands of files
 
 
 class RemoteZipError(Exception):
@@ -48,7 +49,7 @@ class RemoteZip:
             if j < 0:
                 raise RemoteZipError("zip64 without its record")
             count, cd_size, cd_offset = struct.unpack("<QQQ", tail[j + 32:j + 56])
-        if cd_size > 8 * 1024 * 1024:
+        if cd_size > MAX_DIRECTORY:
             raise RemoteZipError("central directory too large")
         start_in_tail = cd_offset - (size - len(tail))
         if 0 <= start_in_tail and start_in_tail + cd_size <= len(tail):

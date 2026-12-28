@@ -325,7 +325,7 @@ def _fetch_chunk(gh, chunk, out, failed):
         _fetch_chunk(gh, again[k:k + half], out, failed)
 
 
-def forever_build(gh, rel, c, node, cache):
+def forever_build(gh, rel, c, node, cache, module=None):
     """The Forever asset of one release as {file, version, url, size, downloads, verified}, or None."""
     assets = (rel.get("releaseAssets") or {}).get("nodes") or []
     rj_asset = next((a for a in assets if a.get("name") == "release.json"), None)
@@ -345,7 +345,7 @@ def forever_build(gh, rel, c, node, cache):
             return None
         return {"file": fname, "version": pick.get("version") or forever.version_from_file(fname), "verified": True,
                 "size": asset.get("size"), "downloads": asset.get("downloadCount"), "url": asset.get("downloadUrl")}
-    asset, guessed = forever.pick_from_assets(assets)
+    asset, guessed = forever.pick_from_assets(assets, "" if module else node["name"])
     if not asset:
         return None
     # A guessed zip counts only when the repo itself ships a Forever TOC and the zip carries its name.
@@ -395,7 +395,7 @@ def describe(gh, c, node, cache, gamepad, rel, history, module, ended=None, pack
     """One index entry for release rel (and its own history), or None without a Forever build.
 
     package: the core of a repo that releases modules separately; its TOC is the one of the core's folder."""
-    entry = forever_build(gh, rel, c, node, cache)
+    entry = forever_build(gh, rel, c, node, cache, module)
     if entry is None:
         return None
 
@@ -419,7 +419,7 @@ def describe(gh, c, node, cache, gamepad, rel, history, module, ended=None, pack
 
     releases = []
     for r in history:
-        b = forever_build(gh, r, c, node, cache)
+        b = forever_build(gh, r, c, node, cache, module)
         if not b:
             continue
         item = {"tag": r.get("tagName", ""), "version": b["version"], "released": r.get("publishedAt"),

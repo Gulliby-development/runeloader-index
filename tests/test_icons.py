@@ -73,6 +73,14 @@ class Zip(unittest.TestCase):
                 z.writestr(name, data)
         return buf.getvalue()
 
+    def test_reads_a_directory_of_many_files(self):
+        # a voice pack: its file list alone is over 8 MB
+        pad = "x" * 200
+        data = self.make(dict({"Foo/Foo_Forever.toc": ""}, **{"Foo/%s%d.ogg" % (pad, i): "" for i in range(33000)}))
+        z = FakeRemoteZip(data)
+        self.assertEqual(len(z.entries), 33001)
+        self.assertEqual(remotezip.top_folders(z.names()), ["Foo"])
+
     def test_reads_entries_and_folders(self):
         data = self.make({"Foo/Foo_Forever.toc": "## IconTexture: Interface\\AddOns\\Foo\\logo\n",
                           "Foo/logo.tga": tga(2, 2, Images.PX), "Foo_Options/Foo_Options.toc": "",
